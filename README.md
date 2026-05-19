@@ -12,7 +12,7 @@ FlowSharp is a WinForms-based diagramming environment. The main solution now tar
 
 ## Documentation
 
-[Article describing object model, code, and example usage.](https://raw.githack.com/tobitege/FlowSharp/master/Article/index2.htm)
+[Article describing object model, code, and example usage.](Article/index2.md)
 
 ## Requirements To Build
 
