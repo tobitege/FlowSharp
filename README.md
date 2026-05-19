@@ -1,8 +1,11 @@
 # FlowSharp
 
-![FlowSharp](https://github.com/cliftonm/FlowSharp/blob/master/Article/flowsharp2.png)
+![FlowSharp](https://github.com/tobitege/FlowSharp/blob/master/Article/flowsharp2.png)
 
 FlowSharp is a WinForms-based diagramming environment. The main solution now targets `.NET 8` on Windows.
+
+> **Note**
+> This repository, formerly a fork, is now a standalone repo, built upon the great work of author Marc Clifton. It has been ported to a more modern .NET platform with many enhancements and new features.
 
 ## Current Status
 
@@ -12,7 +15,8 @@ FlowSharp is a WinForms-based diagramming environment. The main solution now tar
 
 ## Documentation
 
-[Article describing object model, code, and example usage.](Article/index2.md)
+[Article describing object model, code, and example usage.](Article/index2.md)  
+Written originally by Marc Clifton (cliftonm) years ago, turned from html to markdown and with a couple of changes to reflect the current codebase.
 
 ## Requirements To Build
 
@@ -199,7 +203,7 @@ inspectshape Name=DockPanelSuiteServices Properties=TextAlign,DisplayRectangle
 
 The REPL is a thin WebSocket client over the same runtime interface. It is meant for remote control and debugging while the WinForms app is open.
 
-The repo also includes reusable macro files for the seven `Verify completed bug fixes:` flows:
+The repo also includes reusable macro files for regression verification flows:
 
 ```text
 tools\repl-scripts\bug-review\01-text-alignment.flow
@@ -218,7 +222,7 @@ The runtime feature-surface script has a fast verifier that uses the same REPL c
 powershell -ExecutionPolicy Bypass -File tools\repl-scripts\bug-review\Test-RuntimeFeatureSurfaces.ps1
 ```
 
-### Mapping To `Verify completed bug fixes:`
+### Regression Verification Coverage
 
 - Text alignment: `dropshape` or `selectshapes` + `updateproperty` + `saveworkspace` + `loaddiagram` + `inspectshape`
 - Text alignment rendering capture: `exportpng` after top-aligned and bottom-aligned states
@@ -248,37 +252,41 @@ dotnet run --project FS-HOPE\CodeTester\CodeTester.csproj -- --dynamic-compile-s
 dotnet run --project FS-HOPE\CodeTester\CodeTester.csproj -- --hope-cross-context-smoke 3
 ```
 
-# Features
+## Features
+
 A short list of some of the features.
 
-## Runtime control and automation
+### Runtime control and automation
 
 FlowSharp can be controlled while running through HTTP and WebSocket commands. The command surface supports canvas orchestration, shape creation and wiring, selection, grouping, clipboard/history operations, inspection, PNG export, and workspace save/load flows.
 
-## REPL, macros, and verification scripts
+### REPL, macros, and verification scripts
 
 The repository includes `tools\FlowSharpRepl.ps1`, a PowerShell REPL client for the runtime control API. Commands can also be replayed as macros from inline script text or `.flow` files, and reusable bug-review scripts live under `tools\repl-scripts\bug-review\`.
 
-## Virtual Surface
-![Virtual Surface](https://github.com/cliftonm/FlowSharp/blob/master/Article/img1.png)
+### Virtual Surface
 
-## Efficient rendering of shapes
-![Rendering](https://github.com/cliftonm/FlowSharp/blob/master/Article/img2.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/img1.png)
 
-## Z-ordering
-![Z-order](https://github.com/cliftonm/FlowSharp/blob/master/Article/img3.png)
+### Efficient rendering of shapes
 
-## Text for shapes
+![Rendering](https://github.com/tobitege/FlowSharp/blob/master/Article/img2.png)
+
+### Z-ordering
+
+![Z-order](https://github.com/tobitege/FlowSharp/blob/master/Article/img3.png)
+
+### Text for shapes
 
 Shape text supports wrapped multiline layout, local text bounds, text margins, paragraph justification, and top, middle, and bottom vertical alignment combined with left, center, and right horizontal alignment. Text layout settings are persisted with diagrams.
 
-![Text](https://github.com/cliftonm/FlowSharp/blob/master/Article/img4.png)
+![Text](https://github.com/tobitege/FlowSharp/blob/master/Article/img4.png)
 
-## Connector labels
+### Connector labels
 
 Connectors support editable labels with persisted label size and offset, so connector text can be positioned away from the midpoint when needed.
 
-## Orthogonal connector conversion
+### Orthogonal connector conversion
 
 Diagonal connectors can be converted to left-right or up-down orthogonal dynamic connectors while preserving labels, caps, endpoints, and attached shape connections.
 
@@ -292,28 +300,34 @@ The property grid uses categorized friendly names, descriptions, and read-only m
 
 Undo/redo covers the new property-grid layout and connector label edits, align menu actions, and orthogonal connector conversion.
 
-## Export diagram to PNG
-![PNG](https://github.com/cliftonm/FlowSharp/blob/master/Article/img5.png)
+### Export diagram to PNG
 
-## Print workflow
+![PNG](https://github.com/tobitege/FlowSharp/blob/master/Article/img5.png)
+
+### Print workflow
 
 The File menu includes a Print command that opens the Windows print dialog and prints the active diagram through the same viewport-independent renderer used by export.
 
-## Multi-canvas workspace saves
+### Multi-canvas workspace saves
 
 Workspaces can save multiple canvases. Unnamed secondary canvases are assigned sibling filenames such as `diagram-1.fsd`, including when the base filename is relative.
 
-## Connection points and grips
-![Virtual Surface](https://github.com/cliftonm/FlowSharp/blob/master/Article/img8.png)
+### Connection points and grips
 
-## Copy and paste between diagrams
-![Virtual Surface](https://github.com/cliftonm/FlowSharp/blob/master/Article/img11.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/img8.png)
 
-## Anchor drag snapping
-![Virtual Surface](https://github.com/cliftonm/FlowSharp/blob/master/Article/snapping.png)
+### Copy and paste between diagrams
 
-## Grouping
-![Grouping](https://github.com/cliftonm/FlowSharp/blob/master/Article/img36.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/img11.png)
 
-# License
+### Anchor drag snapping
+
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/snapping.png)
+
+### Grouping
+
+![Grouping](https://github.com/tobitege/FlowSharp/blob/master/Article/img36.png)
+
+## License
+
 [The Code Project Open License (CPOL) 1.02](http://htmlpreview.github.io/?http://www.codeproject.com/info/cpol10.aspx)
