@@ -2,7 +2,9 @@
 
 - [Download the latest FlowSharp release](https://github.com/tobitege/FlowSharp/releases/latest)
 
-**[Reason for this update:](#123116)**
+> **About this document (fork, 2026):** The body of this article was written in 2016 and converted to Markdown for this fork. Sections under [Revisions](#revisions) are historical release notes. Where the architecture changed (service modules, `.NET 8`, editor, grouping API), the narrative and code references below were updated to match the current codebase. When in doubt, trust the source files over the prose.
+
+**[December 2016 update (historical):](#123116)**
 
 - Refactoring of code components into services
 - UI now implements docking panels and multiple documents
@@ -211,11 +213,16 @@ Turtles???  No - I mean snapping anchors automatically to a nearby shape's conne
       {
         public Box(Canvas canvas) : base(canvas) { }
 
-        public override void Draw(Graphics gr)
+        // Simplified — the current Box.Draw also handles zoom and rotation.
+        public override void Draw(Graphics gr, bool showSelection = true)
         {
-          gr.FillRectangle(FillBrush, DisplayRectangle);
-          gr.DrawRectangle(BorderPen, DisplayRectangle);
-          base.Draw(gr);
+          DrawRotated(gr, () =>
+          {
+            var zdr = ZoomRectangle;
+            gr.FillRectangle(FillBrush, zdr);
+            gr.DrawRectangle(BorderPen, zdr);
+            base.Draw(gr, showSelection);
+          });
         }
       }
     }
@@ -224,30 +231,26 @@ That wasn't too hard, was it?
 
 #### <span id="xyzzy">Default Controller Handles all Shape/Connector Features like Moving, Sizing, Connecting</span>
 
-The magic begins here:
+The magic begins here (`FlowSharpLib/CanvasController.cs`). Mouse routing for the main canvas is hooked up by `FlowSharpMouseControllerService`, not in this constructor:
 
-    public CanvasController(Canvas canvas, List<GraphicElement> elements) : base(canvas, elements)
+    public CanvasController(Canvas canvas) : base(canvas)
     {
       canvas.Controller = this;
       canvas.PaintComplete = CanvasPaintComplete;
-      canvas.MouseDown += OnMouseDown;
-      canvas.MouseUp += OnMouseUp;
-      canvas.MouseMove += OnMouseMove;
     }
 
-If you don't believe in magic, use the base class (or derive from it for your own special magic):
+If you don't believe in magic, use the base class (or derive from it for your own special magic). The toolbox uses its own controller (`Services/FlowSharpToolboxService/ToolboxController.cs`) with click, drag-and-drop, and snap integration:
 
     public class ToolboxController : BaseController
     {
-      protected CanvasController canvasController;
-
-      public ToolboxController(Canvas canvas, List<GraphicElement> elements, CanvasController canvasController) : 
-      base(canvas, elements)
+      public ToolboxController(IServiceManager serviceManager, Canvas canvas) : base(canvas)
       {
-        this.canvasController = canvasController;
-        canvas.PaintComplete = CanvasPaintComplete;
+        this.serviceManager = serviceManager;
+        canvas.PaintComplete = ToolboxCanvasPaintComplete;
         canvas.MouseDown += OnMouseDown;
-    }
+        canvas.MouseUp += OnMouseUp;
+        canvas.MouseMove += OnMouseMove;
+      }
 
 In other words, the toolbox is itself a canvas:
 
@@ -257,32 +260,27 @@ In other words, the toolbox is itself a canvas:
 
 ![img11](img11.png)
 
-OK, how hard is this really?
+OK, how hard is this really? Paste is implemented in `Services/FlowSharpEditService/FlowSharpEditService.cs` (multi-shape deserialize, undo stack, grouped children):
 
-    protected void Paste()
+    public void Paste()
     {
-      string copyBuffer = Clipboard.GetData("FlowSharp")?.ToString();
-
+      var copyBuffer = Clipboard.GetData("FlowSharp")?.ToString();
       if (copyBuffer == null)
       {
         MessageBox.Show("Clipboard does not contain a FlowSharp shape", "Paste Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return;
       }
-      else
+
+      var canvasController = ServiceManager.Get<IFlowSharpCanvasService>().ActiveController;
+      var els = Persist.Deserialize(canvasController.Canvas, copyBuffer);
+      var noParentElements = els.Where(e => e.Parent == null).ToList();
+      noParentElements.ForEach(el =>
       {
-        try
-        {
-          GraphicElement el = Persist.DeserializeElement(canvas, copyBuffer);
-          el.DisplayRectangle = el.DisplayRectangle.Move(20, 20);
-          el.UpdatePath();
-          canvasController.Insert(el);
-          canvasController.DeselectCurrentSelectedElement();
-          canvasController.SelectElement(el);
-        }
-        catch (Exception ex)
-        {
-          MessageBox.Show("Error pasting shape:\r\n"+ex.Message, "Paste Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-      }
+        el.Move(new Point(20, 20));
+        el.UpdateProperties();
+        el.UpdatePath();
+      });
+      // ... inserts elements and records an UndoRedo("Paste", ...) action
     }
 
 So, *obviously* you can copy and paste between instances of FlowSharp as well as copy&paste within the same instance.
@@ -301,7 +299,7 @@ The goal here was to write some really readable / maintainable code.  This meant
 
 - Small methods (for the most part) with attention to doing only one thing..
 - Extension methods to clearly state the operation.
-- Use of `?.` safe navigation and `??` null-coalescing operators (`?.` requires C# 6.0, and therefore VS2015).
+- Use of `?.` safe navigation and `??` null-coalescing operators (standard in the current `.NET 8` toolchain).
 - Lots of Linq and anonymous methods are used, again improving readability, in my opinion.
 - Good OO design, particularly inversion-of-control, where shapes control and often override default behaviors.
 - Clean separation of controllers and models.
@@ -556,32 +554,31 @@ fixes the problem -- when dragging the canvas, the user now experiences a beauti
 
 ## <span id="FlowSharpLibCode31">FlowSharpLib Code</span>
 
-The code is separated into two projects:
+The solution is split across several projects:
 
-- FlowSharp - the UI itself with the toolbox, canvas, and property grid.
-- FlowSharpLib - all the pieces for drawing shapes on the canvas, including the canvas controller.
+- `FlowSharp` — WinForms host, module bootstrap (`Bootstrap.cs`, `Program.cs`), `modules.xml` loading.
+- `FlowSharpLib` — canvas, shapes, controllers, persistence.
+- `Services/*` — toolbox, menu, edit, mouse, canvas, REST/WebSocket, FlowSharpCode, and related services.
+- `Clifton/*` — shared service infrastructure and `Clifton.DockingFormService`.
 
 ### <span id="TheBasics32">The Basics</span>
 
 #### <span id="Initialization33">Initialization</span>
 
-(FlowSharpUI.cs)
+(`Services/FlowSharpCanvasService/FlowSharpCanvasService.cs`)
 
-    protected void InitializeCanvas()
+Each docked document panel gets its own canvas and controller:
+
+    public void CreateCanvas(Control parent)
     {
-      canvas = new Canvas();
-      canvas.Initialize(pnlCanvas);
+      var canvas = new Canvas { ServiceManager = this.ServiceManager };
+      var canvasController = new CanvasController(canvas);
+      documents[parent] = canvasController;
+      canvas.Initialize(parent);
+      activeCanvasController = canvasController;
     }
 
-    protected void InitializeControllers()
-    { 
-      canvasController = new CanvasController(canvas, elements);
-      canvasController.ElementSelected+=(snd, args) => UpdateMenu(args.Element != null);
-      toolboxController = new ToolboxController(toolboxCanvas, toolboxElements, canvasController);
-      uiController = new UIController(pgElement, canvasController);
-    }
-
-Here the canvas and canvas controller is initialized.  The initial set of elements is empty (there's some commented out code for starting with some elements which was helpful for testing.)  The UI hooks the `ElementSelected` to update the menu, and the toolbox controller is also initialized.
+`FlowSharpService` wires docking, toolbox, property grid, and menu services. `FlowSharpMouseControllerService` attaches mouse routing to each `BaseController` after the canvas exists.
 
 #### <span id="CustomToolboxShapes34">Custom Toolbox Shapes</span>
 
@@ -1279,26 +1276,36 @@ and lastly, when the connection objects are all deserialized, a final fixup is r
 
 #### <span id="KeyboardActions45">Keyboard Actions</span>
 
-(FlowSharpUI.cs)
+(`Services/FlowSharpService/FlowSharpService.cs`, `Services/FlowSharpEditService/FlowSharpEditService.cs`)
 
-Because there's no actual input control, keyboard operations in the FlowSharp UI project have to be intercepted by overriding ProcessCmdKey:
+Because the canvas is not a text control, keyboard shortcuts are routed from the main form into the edit service:
 
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    // FlowSharpService — form forwards keys to the edit service
+    protected void OnProcessCmdKeyEvent(object sender, ProcessCmdKeyEventArgs e)
     {
-      Action act;
-      bool ret = false;
+      e.Handled = ServiceManager.Get<IFlowSharpEditService>().ProcessCmdKey(e.KeyData);
+    }
 
-      if (canvas.Focused && canvasController.SelectedElement != null && keyActions.TryGetValue(keyData, out act))
+    // FlowSharpEditService — text editing and shape shortcuts
+    public bool ProcessCmdKey(Keys keyData)
+    {
+      var canvasController = ServiceManager.Get<IFlowSharpCanvasService>().ActiveController;
+      if (editBox == null || canvasController == null) return false;
+
+      if (canvasController.Canvas.Focused && keyActions.TryGetValue(keyData, out var act))
       {
         act();
-        ret = true;
+        return true;
       }
-      else
+      if (canvasController.Canvas.Focused &&
+          canvasController.SelectedElements?.Count == 1 &&
+          CanStartEditing(keyData))
       {
-        ret = base.ProcessCmdKey(ref msg, keyData);
+        EditText();
+        // ... seed editBox with the typed character
+        return true;
       }
-
-      return ret;
+      return false;
     }
 
 A dictionary:
@@ -1498,7 +1505,11 @@ So, even if I'm wrong about the .NET endcap bug, .NET still doesn't like negativ
 
 ![flowaharp](flowaharp.png)
 
+*In the current fork, the WinForms UI is composed from service projects under `Services/` (toolbox, menu, property grid, docking shell) rather than a single `FlowSharpUI` project.*
+
 The UI is very simple, consisting of a toolbox panel, the canvas, and a property grid.  You'll notice I changed the toolbox layout a bit and added some triangle shapes from the previous screenshots.
+
+Code references labeled `(MouseController.cs)` refer to `Services/FlowSharpMouseControllerService/MouseController.cs`.
 
 ### <span id="UIObjectModel51">UI Object Model</span>
 
@@ -1533,43 +1544,26 @@ Here, the default canvas behavior is overridden:
 
 #### <span id="ToolboxController54">ToolboxController</span>
 
-The controller is very simple -- click on a shape in the toolbox and it appears on the canvas as a selected shape.  Ideally, I'd like to drag the toolbox shape to the canvas, as that is the typical process after selecting the shape: dragging it somewhere.  By dragging the toolbox shape, additional mouse movement and a mouse click would be avoided, however I haven't implemented that yet.  So the controller is very simple right now:
+The toolbox controller supports both click-to-place and drag-and-drop onto the main canvas (`Services/FlowSharpToolboxService/ToolboxController.cs`). A click creates a shape on the active canvas; a drag hands off to the canvas controller with snap/undo integration.
 
-(ToolboxController.cs)
+(ToolboxController.cs — simplified)
 
-    public class ToolboxController : BaseController
+    public ToolboxController(IServiceManager serviceManager, Canvas canvas) : base(canvas)
     {
-      protected CanvasController canvasController;
+      this.serviceManager = serviceManager;
+      canvas.MouseDown += OnMouseDown;
+      canvas.MouseUp += OnMouseUp;
+      canvas.MouseMove += OnMouseMove;
+    }
 
-      public ToolboxController(Canvas canvas, List<GraphicElement> elements, CanvasController canvasController) : 
-          base(canvas, elements)
+    public void OnMouseUp(object sender, MouseEventArgs args)
+    {
+      var canvasController = serviceManager.Get<IFlowSharpCanvasService>().ActiveController;
+      if (!dragging && selectedElements.Any())
       {
-        this.canvasController = canvasController;
-        canvas.PaintComplete = CanvasPaintComplete;
-        canvas.MouseDown += OnMouseDown;
+        CreateShape(null);  // click: clone toolbox shape onto canvas
       }
-
-      public void OnMouseDown(object sender, MouseEventArgs args)
-      {
-        if (args.Button == MouseButtons.Left)
-        {
-          selectedElement = SelectElement(args.Location);
-
-          if (selectedElement != null)
-          {
-            GraphicElement el = selectedElement.CloneDefault(canvasController.Canvas);
-            canvasController.Insert(el);
-            canvasController.SelectElement(el);
-          }
-        }
-      }
-
-      protected GraphicElement SelectElement(Point p)
-      {
-        GraphicElement el = elements.FirstOrDefault(e => e.DisplayRectangle.Contains(p));
-
-      return el;
-      }
+      // drag path: finish move, optional group drop, undo stack ...
     }
 
 Notice that the cloning of the shape and its default dimensions are left to each shape to determine.  Cloning a shape is very easy:
@@ -1586,17 +1580,7 @@ Notice that the cloning of the shape and its default dimensions are left to each
       return el;
     }
 
-All this does is create a default shape from whatever the shape defines as its defaults.  Contrast this with pasting, which serializes all shape properties and then deserializes them, inserting the new element slightly down and to the right of the current element, then selecting it:
-
-(FlowSharpUI.cs)
-
-    GraphicElement el = Persist.DeserializeElement(canvas, copyBuffer);
-    el.Move(new Point(20, 20));
-    el.UpdateProperties();
-    el.UpdatePath();
-    canvasController.Insert(el);
-    canvasController.DeselectCurrentSelectedElement();
-    canvasController.SelectElement(el);
+All this does is create a default shape from whatever the shape defines as its defaults.  Contrast this with pasting, which serializes all shape properties and then deserializes them via `Persist.Deserialize`, offsetting root-level shapes and recording undo (`FlowSharpEditService.Paste` — see the Copy and Paste feature section above).
 
 ## <span id="Conclusion55">Conclusion</span>
 
@@ -1609,6 +1593,8 @@ It was also interesting writing this article, as there was actually a substantia
 See the [GitHub Issues](https://github.com/tobitege/FlowSharp/issues?q=is:open+is:issue) page.
 
 ## <span id="revisions">Revisions</span>
+
+*The subsections below are dated 2016 release notes. They remain useful context but may describe APIs or filenames that were later refactored into services (called out above where the fork updated the main narrative).*
 
 <span id="123116">12/31/2016</span>
 
@@ -1653,14 +1639,19 @@ Previously, I wrote about the ability to use FlowSharp as an IDE for code develo
 
 - FlowSharpCodeService - Handles the association of code with shapes.
 - FlowSharpCodeCompilerService - Provides compiler services for shape code-behind and code generation.
-- FlowSharpCodeScintillaEditorService - The code editor uses the Scintilla-based editor service
+- FlowSharpCodeScintillaEditorService - Scintilla-based code editor (replaced the legacy ICSharpDevelop editor in this fork).
+- FlowSharpCodePythonCompilerService, FlowSharpCodeOutputWindowService - Python and output window support.
 
-To "activate" the FlowSharpCode features, the module FlowSharpCodeModules.xml is specified as a parameter to FlowSharp.exe.  This file pulls in the additional services:
+The same module file also includes optional runtime/automation services:
+
+- FlowSharpRestService, FlowSharpWebSocketService - HTTP/WebSocket automation (also available without FlowSharpCode through `FlowSharpRuntimeControlModules.xml`).
+- FlowSharpHopeService - HOPE runner integration.
+
+To "activate" the FlowSharpCode set used by this fork, pass `FlowSharpCodeModules.xml` as the first argument to `FlowSharp.exe` (see `Program.ResolveStartupArguments`). Current file:
 
     <Modules>
       <Module AssemblyName='Clifton.SemanticProcessorService.dll'/>
       <Module AssemblyName='Clifton.DockingFormService.dll'/>
-
       <Module AssemblyName='FlowSharpService.dll'/>
       <Module AssemblyName='FlowSharpCanvasService.dll'/>
       <Module AssemblyName='FlowSharpToolboxService.dll'/>
@@ -1669,11 +1660,14 @@ To "activate" the FlowSharpCode features, the module FlowSharpCodeModules.xml is
       <Module AssemblyName='FlowSharpMenuService.dll'/>
       <Module AssemblyName='FlowSharpEditService.dll'/>
       <Module AssemblyName='FlowSharpDebugWindowService.dll'/>
-
-      <!-- Exclude these if you don't want the FlowSharpCode services -->
+      <Module AssemblyName='FlowSharpRestService.dll'/>
+      <Module AssemblyName='FlowSharpWebSocketService.dll'/>
       <Module AssemblyName='FlowSharpCodeService.dll'/>
       <Module AssemblyName='FlowSharpCodeCompilerService.dll'/>
+      <Module AssemblyName='FlowSharpCodePythonCompilerService.dll'/>
       <Module AssemblyName='FlowSharpCodeScintillaEditorService.dll'/>
+      <Module AssemblyName='FlowSharpCodeOutputWindowService.dll'/>
+      <Module AssemblyName='FlowSharpHopeService.dll'/>
     </Modules>
 
 When using this file, the application includes an editor panel and adds a "Build" menu:
@@ -1715,7 +1709,7 @@ so once the service is instantiated, any method in the service can access other 
 
     BaseController canvasController = serviceManager.Get<IFlowSharpCanvasService>().ActiveController;
 
-Refer to the assembly `FlowSharpServiceInterfaces`, specifically `interfaces.cs`, to see what methods are exposed in each service.
+Refer to `Services/FlowSharpServiceInterfaces/Interfaces.cs` for the service contracts exposed to modules and plugins.
 
 ### <span id="dps">Docking with DockPanelSuite</span>
 
@@ -1723,7 +1717,7 @@ A slightly different screenshot as compared to the one at the top of the article
 
 ![welcome3](welcome3.png)
 
-Docking is implement using [DockPanelSuite](http://dockpanelsuite.com/) and is managed by the `Clifton.DockingFormService` asembly (the source code for which is found in the [Clifton GitHub repo](https://github.com/cliftonm/clifton/tree/master/Clifton.WinForm).)  There's a few rough edges to be worked out (having nothing to do with the excellent DockPanelSuite), however, things like persisting the layout configuration and saving (and loading!) all the documents associated with a diagram file appears to be working -- not without my having lost some work as bugs were discovered!
+Docking is implemented using [DockPanelSuite](http://dockpanelsuite.com/) (NuGet packages `DockPanelSuite` and `DockPanelSuite.ThemeVS2005`) and is managed by `Clifton.DockingFormService` in this repository (`Clifton/Clifton.WinForm/Services/Clifton.DockingFormService/`). Layout persistence and per-document canvas panels are handled through `FlowSharpService` and `IDockingFormService`.
 
 ### <span id="bookmark1">Bookmarking of Shapes</span>
 
@@ -2138,37 +2132,7 @@ Each assembly in the list is inspected for classes that derive from `GraphicElem
       }
     }
 
-Once located, plug-ins are added automatically to the toolbar:
-
-(FlowSharpUI.cs)
-
-    protected void InitializePluginsInToolbox()
-    {
-      int x = pnlToolbox.Width / 2 - 12;
-      List<Type> pluginShapes = pluginManager.GetShapeTypes();
-
-      // Plugin shapes
-      int n = x - 60;
-      int y = 260;
-
-      foreach (Type t in pluginShapes)
-      {
-        GraphicElement pluginShape = Activator.CreateInstance(t, new object[] { toolboxCanvas }) as GraphicElement;
-        pluginShape.DisplayRectangle = new Rectangle(n, y, 25, 25);
-        toolboxElements.Add(pluginShape);
-
-        // Next toolbox shape position:
-        n += 40;
-
-        if (n > x + 60)
-        {
-          n = x - 60;
-          y += 40;
-        }
-      }
-    }
-
-As you can see, the implementation is very basic right now -- I don't even check if the number of plug-ins exceeds the height of the toolbox!
+Once located, plug-ins are registered through `PluginManager` and added to the toolbox by `FlowSharpToolboxService.InitializePluginsInToolbox()` (`Services/FlowSharpToolboxService/FlowSharpToolboxService.cs`), which loads types from assemblies listed in `plugins.txt` and places them using `ToolboxOrderAttribute` / `ToolboxDisplayRectangle`.
 
 Creating a shape plug-in is very simple:
 
@@ -2332,43 +2296,37 @@ In the screenshot at the start of this section, while it looks hierarchical, tha
 
 At the UI level, grouping shapes is straight forward:
 
-(MenuController.cs)
+(`Services/FlowSharpMenuService/MenuController.cs`)
 
-    private void mnuGroup_Click(object sender, EventArgs e)
+    private void MnuGroup_Click(object sender, EventArgs e)
     {
-      if (canvasController.SelectedElements.Any())
-      {
-        FlowSharpLib.GroupBox groupBox = canvasController.GroupShapes(canvasController.SelectedElements);
-        canvasController.DeselectCurrentSelectedElements();
-        canvasController.SelectElement(groupBox);
-     }
+      var canvasController = serviceManager.Get<IFlowSharpCanvasService>().ActiveController;
+      if (!canvasController.SelectedElements.Any()) return;
+
+      var groupBox = new FlowSharpLib.GroupBox(canvasController.Canvas);
+      canvasController.UndoStack.UndoRedo("Group",
+        () =>
+        {
+          canvasController.GroupShapes(groupBox);
+          canvasController.DeselectCurrentSelectedElements();
+          canvasController.SelectElement(groupBox);
+        },
+        () => { /* ungroup restores prior selection */ });
     }
 
-Notice that the shapes to be grouped are deselected after they are grouped, and the `GroupBox` is instead selected.
+Notice that grouping runs through the undo stack and passes an existing `GroupBox` into `GroupShapes`.
 
-Internally, something important takes place:
+Internally (`FlowSharpLib/BaseController.cs`):
 
-    public GroupBox GroupShapes(List<GraphicElement> shapesToGroup)
+    public GroupBox GroupShapes(GroupBox groupBox)
     {
-      GroupBox groupBox = null;
-
-      groupBox = new GroupBox(canvas);
+      var shapesToGroup = selectedElements;
       groupBox.GroupChildren.AddRange(shapesToGroup);
-      Rectangle r = GetExtents(shapesToGroup);e4
-      r.Inflate(5, 5);
+      var r = GetExtents(shapesToGroup);
+      r.Inflate(GROUPBOX_INFLATE, GROUPBOX_INFLATE);
       groupBox.DisplayRectangle = r;
       shapesToGroup.ForEach(s => s.Parent = groupBox);
-      IEnumerable<GraphicElement> intersections = FindAllIntersections(groupBox);
-      EraseTopToBottom(intersections);
-
-      // Insert groupbox just after the lowest shape being grouped.
-      int insertionPoint = shapesToGroup.Select(s => elements.IndexOf(s)).OrderBy(n => n).Last() + 1;
-      elements.Insert(insertionPoint, groupBox);
-
-      intersections = FindAllIntersections(groupBox);
-      DrawBottomToTop(intersections);
-      UpdateScreen(intersections);
-
+      // erase grouped shapes + groupbox, insert after lowest z-order child, redraw
       return groupBox;
     }
 
@@ -3059,41 +3017,27 @@ Then set the cursor for the anchor we are near or have selected.  This is the co
 
 ### <span id="candp">Copy and Paste</span>
 
-Copy and paste was easy:
+Copy and paste live in `FlowSharpEditService` (`Services/FlowSharpEditService/FlowSharpEditService.cs`).
 
-(FlowSharpUI.cs)
+Copy (current):
 
-Copy (was):
-
-    string copyBuffer = Persist.Serialize(el);
-    Clipboard.SetData("FlowSharp", copyBuffer);
-
-Paste (was):
-
-    GraphicElement el = Persist.DeserializeElement(canvas, copyBuffer);
-
-Now it's:
-
-Copy (now):
-
-    protected void Copy()
+    public void Copy()
     {
-      if (canvasController.SelectedElements.Any())
-      {
-        string copyBuffer = Persist.Serialize(canvasController.SelectedElements);
-        Clipboard.SetData("FlowSharp", copyBuffer);
-      }
-      else
+      var canvasController = ServiceManager.Get<IFlowSharpCanvasService>().ActiveController;
+      if (!canvasController.SelectedElements.Any())
       {
         MessageBox.Show("Please select one or more shape(s).", "Nothing to copy.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
       }
+      var elementsToCopy = canvasController.SelectedElements.ToList();
+      elementsToCopy.AddRange(IncludeChildren(elementsToCopy));
+      var copyBuffer = Persist.Serialize(elementsToCopy.OrderByDescending(el => canvasController.Elements.IndexOf(el)));
+      Clipboard.SetData("FlowSharp", copyBuffer);
     }
 
-I should have tested for a selected shape to begin with.
+Paste uses `Persist.Deserialize` for multiple elements, remaps connector GUIDs, and wraps the operation in `UndoStack.UndoRedo("Paste", ...)`.
 
-Deserialization of a selection list is more complicated now.  Recall that in the single element deserializer, the GUID was reassigned:
-
-    el.Id = Guid.NewGuid(); // We get a new GUID when deserializing a specific element.
+Deserialization of a selection list is more complicated now.  New GUIDs are assigned so pasted connectors still reference the pasted shapes, not the originals:
 
 Easy-peasy.  But now, the user can select multiple shapes, possibly connected, and we'd like to preserve the connection information of the pasted shapes, relative to each other.  This means we need to create new GUID's for the pasted shapes and remap the GUID's of the connectors so that they reference the newly pasted shapes, not their "source" shapes.
 
@@ -3281,4 +3225,4 @@ The license in the code itself has been changed to CPOL.
 
 ---
 
-*Fork note: This article was converted from the original HTML (`index2.htm`) to GitHub-compatible Markdown in this fork. The download link at the top points to the [latest release](https://github.com/tobitege/FlowSharp/releases/latest). Repository and issue links refer to this fork where noted in the Build Environment section.*
+*Fork note: This article was converted from the original HTML (`index2.htm`) to GitHub-compatible Markdown in this fork (May 2026). Narrative and code references in the main sections were aligned with the `.NET 8` service-based codebase; dated material under [Revisions](#revisions) is historical. The download link points to the [latest release](https://github.com/tobitege/FlowSharp/releases/latest).*
