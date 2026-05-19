@@ -9,11 +9,10 @@ FlowSharp is a WinForms-based diagramming environment. The main solution now tar
 - `FlowSharp.sln` builds in Debug and Release on `.NET 8`.
 - Automated tests live under `Tests/`.
 - Migration-specific smoke checks live in `FS-HOPE/CodeTester`.
-- [`MIGRATION_SUMMARY.md`](MIGRATION_SUMMARY.md) is the current migration status reference.
 
 ## Documentation
 
-[Article describing object model, code, and example usage.](https://cdn.rawgit.com/cliftonm/FlowSharp/master/Article/index2.htm)
+[Article describing object model, code, and example usage.](Article/index2.htm)
 
 ## Requirements To Build
 

@@ -168,7 +168,7 @@ thus starting here with 1.1.0.
 
 - New startup and integration test projects under `Tests/FlowSharp.Main.Tests` and `Tests/FlowSharp.Http.IntegrationTests`.
 - FlowSharp startup module configuration.
-- Migration scaffolding and documentation including `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `GlobalWindowsPlatformAttributes.cs`, `MIGRATION_SUMMARY.md`, and architecture diagrams.
+- Migration scaffolding and documentation including `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `GlobalWindowsPlatformAttributes.cs`, and architecture diagrams.
 - `test-coverage.ps1` for coverage workflow support.
 - Startup/module assets: `FlowSharpCodeModules.xml`, `modules.xml`, `run.ps1`.
 

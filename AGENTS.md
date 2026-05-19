@@ -9,7 +9,7 @@
 - Service-layer projects live under `Services/`.
 - Automated tests live in `Tests/FlowSharp.Main.Tests` and `Tests/FlowSharp.Http.IntegrationTests`.
 - Optional migration smoke checks live in `FS-HOPE/CodeTester`.
-- `README.md` is the quick-start/build reference. `MIGRATION_SUMMARY.md` is the migration status reference.
+- `README.md` is the quick-start/build reference.
 
 ## Communication Rules
 
