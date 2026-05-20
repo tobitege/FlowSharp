@@ -7,8 +7,6 @@ using System.Reflection;
 using System.Threading;
 using System.Text.RegularExpressions;
 
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace FlowSharp.Main.Tests
@@ -115,30 +113,6 @@ namespace FlowSharp.Main.Tests
                 List<string> displays = ResolveMetadataReferenceDisplays(compilerTypeName, testAssemblyFileName);
 
                 AssertContainsResolvedPath(displays, expectedPath, compilerTypeName);
-            }
-        }
-
-        [TestMethod]
-        public void ResolveMetadataReferences_LoadedAssemblyOutsideAppBaseResolves()
-        {
-            string tempDir = CreateTempDirectory();
-
-            try
-            {
-                string assemblyPath = Path.Combine(tempDir, "LoadedReferenceDependency.dll");
-                CompileSimpleAssembly(assemblyPath, "LoadedReferenceDependency");
-                Assembly.LoadFrom(assemblyPath);
-
-                foreach (string compilerTypeName in CompilerTypeNames)
-                {
-                    List<string> displays = ResolveMetadataReferenceDisplays(compilerTypeName, Path.GetFileName(assemblyPath));
-
-                    AssertContainsResolvedPath(displays, assemblyPath, compilerTypeName);
-                }
-            }
-            finally
-            {
-                DeleteDirectoryWithRetries(tempDir);
             }
         }
 
@@ -348,27 +322,6 @@ namespace FlowSharp.Main.Tests
             }
 
             return errorsText;
-        }
-
-        private static void CompileSimpleAssembly(string outputPath, string assemblyName)
-        {
-            var syntaxTree = CSharpSyntaxTree.ParseText(
-                "namespace " + assemblyName + " { public class Marker { public string Value => \"ok\"; } }");
-            var references = (((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")) ?? string.Empty)
-                .Split(Path.PathSeparator)
-                .Where(path => !string.IsNullOrWhiteSpace(path))
-                .Select(path => MetadataReference.CreateFromFile(path));
-            var compilation = CSharpCompilation.Create(
-                assemblyName,
-                new[] { syntaxTree },
-                references,
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-            var result = compilation.Emit(outputPath);
-
-            if (!result.Success)
-            {
-                Assert.Fail(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.GetMessage())));
-            }
         }
 
         private static string GetNewtonsoftSource()

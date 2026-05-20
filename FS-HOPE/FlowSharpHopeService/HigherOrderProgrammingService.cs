@@ -596,19 +596,6 @@ namespace FlowSharpHopeService
                 return Path.GetFullPath(baseDirectoryPath);
             }
 
-            string loadedAssemblyPath = AppDomain.CurrentDomain.GetAssemblies()
-                .Where(assembly => !assembly.IsDynamic)
-                .Select(assembly => assembly.Location)
-                .FirstOrDefault(path =>
-                    !string.IsNullOrWhiteSpace(path) &&
-                    Path.GetFileName(path).Equals(referenceFileName, StringComparison.OrdinalIgnoreCase) &&
-                    File.Exists(path));
-
-            if (!string.IsNullOrEmpty(loadedAssemblyPath))
-            {
-                return Path.GetFullPath(loadedAssemblyPath);
-            }
-
             return ResolveKnownPackageOutputPath(referenceFileName);
         }
 

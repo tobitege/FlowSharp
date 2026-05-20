@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Legacy `winctrl-test.fsd` now resolves its old `PluginExample` button and checkbox shape names to the current Windows-control plugin shapes.
 - Legacy REST URLs that use `ShapeName` with `CmdUpdateProperty` now map to the current `Name` property, preserving older demo links.
 - Restored optional demo support module files for the Hunt the Wumpus and sound player generated executables.
+- Single-file release publishing no longer reports unsafe assembly-location analyzer warnings from dynamic reference resolution.
+- Local `build.ps1` verification now includes the CI-equivalent single-file publish step and fails on single-file analyzer warnings so publish-only issues are caught before release.
 - Test cleanup now verifies generated temporary directories before recursive deletion, limiting cleanup to expected FlowSharp test paths.
 - Embedded-code `.fsd` coverage now uses dedicated FlowSharpCode and HOPE fixtures and compiles/runs their embedded C# through the matching compiler paths.
 - The main project now copies only the default runtime module file as core app content; optional FlowSharpCode, runtime-control, and demo helper sidecars are resolved by tests and tooling from the repository root.

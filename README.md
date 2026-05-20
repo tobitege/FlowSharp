@@ -26,6 +26,14 @@ The article was originally in html and is now ported to markdown. It contains sm
 
 ## Build
 
+Use the local build script for normal verification. It restores, builds, tests, and also runs the same single-file publish path used by release CI. Single-file analyzer warnings fail the script so publish-only issues are caught locally:
+
+```powershell
+.\build.ps1
+```
+
+For a faster compile-only loop, use the direct commands:
+
 ```powershell
 dotnet restore FlowSharp.sln
 dotnet build FlowSharp.sln -c Debug
