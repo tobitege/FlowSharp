@@ -112,14 +112,14 @@ function Start-FlowSharpRuntimeControl {
 
     $appDir = Join-Path $Root "bin\Debug\net8.0-windows"
     $exePath = Join-Path $appDir "FlowSharp.exe"
-    $modulePath = Join-Path $appDir "FlowSharpRuntimeControlModules.xml"
+    $modulePath = Join-Path $Root "FlowSharpRuntimeControlModules.xml"
 
     if (-not (Test-Path -LiteralPath $exePath)) {
         throw "FlowSharp executable was not found: $exePath. Run dotnet build FlowSharp.sln -c Debug first."
     }
 
     if (-not (Test-Path -LiteralPath $modulePath)) {
-        throw "Runtime-control module file was not found: $modulePath. Run dotnet build FlowSharp.sln -c Debug first."
+        throw "Runtime-control module file was not found: $modulePath."
     }
 
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new($exePath)

@@ -65,6 +65,21 @@ namespace FlowSharpWindowsControlShapes
             base.Move(delta);
             control.Visible = OnScreen();
         }
+
+        public override void UpdateZoomRectangle()
+        {
+            base.UpdateZoomRectangle();
+
+            if (control == null)
+            {
+                return;
+            }
+
+            Rectangle r = ZoomRectangle.Grow(-4);
+            control.Location = r.Location;
+            control.Visible = Visible && OnScreen();
+        }
+
         public override void Serialize(ElementPropertyBag epb, IEnumerable<GraphicElement> elementsBeingSerialized)
         {
             Json["ClickEventName"] = ClickEventName;

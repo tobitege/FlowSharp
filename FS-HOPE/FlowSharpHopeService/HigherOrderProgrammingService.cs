@@ -414,7 +414,7 @@ namespace FlowSharpHopeService
             var syntaxTrees = sources
                 .Select(sourceFile => CSharpSyntaxTree.ParseText(File.ReadAllText(sourceFile), parseOptions, sourceFile, Encoding.UTF8))
                 .ToList();
-            var metadataReferences = ResolveMetadataReferences(allRefs);
+            var metadataReferences = ResolveMetadataReferences(allRefs, out var unresolvedReferences);
 
             var compilationOptions = new CSharpCompilationOptions(
                 generateExecutable ? OutputKind.WindowsApplication : OutputKind.DynamicallyLinkedLibrary,
@@ -436,6 +436,21 @@ namespace FlowSharpHopeService
             }
 
             var results = new RoslynCompileResults();
+
+            unresolvedReferences.ForEach(reference =>
+            {
+                results.Errors.Add(new RoslynCompileError
+                {
+                    FileName = string.Empty,
+                    Line = 0,
+                    ErrorText = $"Assembly reference '{reference}' could not be resolved."
+                });
+            });
+
+            if (results.Errors.HasErrors)
+            {
+                return results;
+            }
 
             using (var peStream = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var pdbStream = new FileStream(Path.ChangeExtension(outputPath, ".pdb"), FileMode.Create, FileAccess.Write, FileShare.None))
@@ -482,51 +497,155 @@ namespace FlowSharpHopeService
 
         protected List<MetadataReference> ResolveMetadataReferences(List<string> refs)
         {
+            return ResolveMetadataReferences(refs, out _);
+        }
+
+        protected List<MetadataReference> ResolveMetadataReferences(List<string> refs, out List<string> unresolvedReferences)
+        {
             var metadataReferences = new List<MetadataReference>();
-            var trustedPlatformAssemblies = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))
+            unresolvedReferences = new List<string>();
+            var trustedPlatformAssemblies = (((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")) ?? string.Empty)
                 .Split(Path.PathSeparator)
+                .Where(path => !string.IsNullOrWhiteSpace(path))
                 .ToList();
+            var resolvedReferencePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             trustedPlatformAssemblies
-                .ForEach(path => metadataReferences.Add(MetadataReference.CreateFromFile(path)));
+                .ForEach(path =>
+                {
+                    var normalizedPath = Path.GetFullPath(path);
+                    if (resolvedReferencePaths.Add(normalizedPath))
+                    {
+                        metadataReferences.Add(MetadataReference.CreateFromFile(normalizedPath));
+                    }
+                });
 
-            refs
+            foreach (string reference in refs
                 .Where(reference => !string.IsNullOrWhiteSpace(reference))
                 .Select(reference => reference.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList()
-                .ForEach(reference =>
+                .ToList())
+            {
+                string resolvedPath = ResolveMetadataReferencePath(reference, trustedPlatformAssemblies);
+                if (string.IsNullOrEmpty(resolvedPath))
                 {
-                    string resolvedPath = null;
-
-                    if (File.Exists(reference))
+                    if (ShouldReportUnresolvedReference(reference))
                     {
-                        resolvedPath = Path.GetFullPath(reference);
-                    }
-                    else
-                    {
-                        var trustedPath = trustedPlatformAssemblies.FirstOrDefault(path =>
-                            Path.GetFileName(path).Equals(reference, StringComparison.OrdinalIgnoreCase) ||
-                            path.EndsWith(reference, StringComparison.OrdinalIgnoreCase));
-
-                        resolvedPath = trustedPath;
+                        unresolvedReferences.Add(reference);
                     }
 
-                    if (string.IsNullOrEmpty(resolvedPath))
-                    {
-                        return;
-                    }
+                    continue;
+                }
 
-                    if (metadataReferences.Any(existingReference =>
-                            string.Equals(existingReference.Display, resolvedPath, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        return;
-                    }
+                resolvedPath = Path.GetFullPath(resolvedPath);
+                if (!resolvedReferencePaths.Add(resolvedPath))
+                {
+                    continue;
+                }
 
+                if (File.Exists(resolvedPath) && !trustedPlatformAssemblies.Contains(resolvedPath, StringComparer.OrdinalIgnoreCase))
+                {
+                    metadataReferences.Add(MetadataReference.CreateFromImage(
+                        File.ReadAllBytes(resolvedPath),
+                        MetadataReferenceProperties.Assembly,
+                        documentation: null,
+                        filePath: resolvedPath));
+                }
+                else
+                {
                     metadataReferences.Add(MetadataReference.CreateFromFile(resolvedPath));
-                });
+                }
+            }
 
             return metadataReferences;
+        }
+
+        protected string ResolveMetadataReferencePath(string reference, IReadOnlyCollection<string> trustedPlatformAssemblies)
+        {
+            if (string.IsNullOrWhiteSpace(reference))
+            {
+                return null;
+            }
+
+            reference = reference.Trim();
+
+            if (File.Exists(reference))
+            {
+                return Path.GetFullPath(reference);
+            }
+
+            if (HasDirectoryPart(reference))
+            {
+                return null;
+            }
+
+            string referenceFileName = NormalizeKnownReferenceFileName(Path.GetFileName(reference));
+            string trustedPath = trustedPlatformAssemblies.FirstOrDefault(path =>
+                Path.GetFileName(path).Equals(referenceFileName, StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(referenceFileName, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrEmpty(trustedPath))
+            {
+                return trustedPath;
+            }
+
+            string baseDirectoryPath = Path.Combine(AppContext.BaseDirectory, referenceFileName);
+
+            if (File.Exists(baseDirectoryPath))
+            {
+                return Path.GetFullPath(baseDirectoryPath);
+            }
+
+            string loadedAssemblyPath = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic)
+                .Select(assembly => assembly.Location)
+                .FirstOrDefault(path =>
+                    !string.IsNullOrWhiteSpace(path) &&
+                    Path.GetFileName(path).Equals(referenceFileName, StringComparison.OrdinalIgnoreCase) &&
+                    File.Exists(path));
+
+            if (!string.IsNullOrEmpty(loadedAssemblyPath))
+            {
+                return Path.GetFullPath(loadedAssemblyPath);
+            }
+
+            return ResolveKnownPackageOutputPath(referenceFileName);
+        }
+
+        protected string ResolveKnownPackageOutputPath(string referenceFileName)
+        {
+            if (!referenceFileName.Equals("Newtonsoft.Json.dll", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            string candidate = Path.Combine(AppContext.BaseDirectory, "Newtonsoft.Json.dll");
+
+            return File.Exists(candidate) ? Path.GetFullPath(candidate) : null;
+        }
+
+        protected string NormalizeKnownReferenceFileName(string referenceFileName)
+        {
+            return referenceFileName.Equals("Newtonsoft.Json.dll", StringComparison.OrdinalIgnoreCase)
+                ? "Newtonsoft.Json.dll"
+                : referenceFileName;
+        }
+
+        protected bool ShouldReportUnresolvedReference(string reference)
+        {
+            string referenceFileName = Path.GetFileName(reference);
+
+            return !referenceFileName.StartsWith("System.", StringComparison.OrdinalIgnoreCase) &&
+                   !referenceFileName.Equals("System.dll", StringComparison.OrdinalIgnoreCase) &&
+                   !referenceFileName.Equals("System.Core.dll", StringComparison.OrdinalIgnoreCase) &&
+                   !referenceFileName.Equals("mscorlib.dll", StringComparison.OrdinalIgnoreCase) &&
+                   !referenceFileName.Equals("netstandard.dll", StringComparison.OrdinalIgnoreCase) &&
+                   !referenceFileName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
+        }
+
+        protected bool HasDirectoryPart(string reference)
+        {
+            return !string.IsNullOrWhiteSpace(Path.GetDirectoryName(reference));
         }
 
         protected class RoslynCompileResults

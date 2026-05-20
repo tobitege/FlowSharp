@@ -5,7 +5,7 @@
 FlowSharp is a WinForms-based diagramming environment. The main solution now targets `.NET 8` on Windows.
 
 > **Note**
-> This repository, formerly a fork, is now a standalone repo, built upon the great work of author Marc Clifton. It has been ported to a more modern .NET platform with many enhancements and new features.
+> This repository, formerly a fork, is now a standalone repo, built upon the great work of author Marc Clifton (cliftonm). It has been ported to a more modern .NET platform with many enhancements and new features.
 
 ## Current Status
 
@@ -16,7 +16,7 @@ FlowSharp is a WinForms-based diagramming environment. The main solution now tar
 ## Documentation
 
 [Article describing object model, code, and example usage.](Article/index2.md)  
-Written originally by Marc Clifton (cliftonm) years ago, turned from html to markdown and with a couple of changes to reflect the current codebase.
+The article was originally in html and is now ported to markdown. It contains smaller revisions to reflect the current codebase.
 
 ## Requirements To Build
 
@@ -48,7 +48,7 @@ The default `modules.xml` starts the normal desktop app without runtime-control 
 
 ```powershell
 $env:FLOWSHARP_MACRO_STEP_DELAY_MS = "0"
-.\bin\Debug\net8.0-windows\FlowSharp.exe .\bin\Debug\net8.0-windows\FlowSharpRuntimeControlModules.xml
+.\bin\Debug\net8.0-windows\FlowSharp.exe .\FlowSharpRuntimeControlModules.xml
 ```
 
 Commands are sent as query string style data with `cmd=<command>`. For example, `cmd=listcanvases` asks the running app which canvases are open, while commands like `dropshape`, `connectshapes`, and `inspectshape` drive and observe the diagram.

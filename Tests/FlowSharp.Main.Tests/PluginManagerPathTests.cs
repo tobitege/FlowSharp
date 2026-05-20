@@ -42,10 +42,7 @@ namespace FlowSharp.Main.Tests
                     File.Delete(pluginListPath);
                 }
 
-                if (Directory.Exists(isolatedCurrentDirectory))
-                {
-                    Directory.Delete(isolatedCurrentDirectory, true);
-                }
+                TestTempDirectory.DeleteIfExists(isolatedCurrentDirectory, "flowsharp-plugin-cwd-");
             }
         }
 
@@ -70,10 +67,7 @@ namespace FlowSharp.Main.Tests
             {
                 Directory.SetCurrentDirectory(originalCurrentDirectory);
 
-                if (Directory.Exists(isolatedCurrentDirectory))
-                {
-                    Directory.Delete(isolatedCurrentDirectory, true);
-                }
+                TestTempDirectory.DeleteIfExists(isolatedCurrentDirectory, "flowsharp-plugin-path-cwd-");
             }
         }
 
@@ -113,10 +107,7 @@ namespace FlowSharp.Main.Tests
                     File.Delete(appBasePluginPath);
                 }
 
-                if (Directory.Exists(isolatedCurrentDirectory))
-                {
-                    Directory.Delete(isolatedCurrentDirectory, true);
-                }
+                TestTempDirectory.DeleteIfExists(isolatedCurrentDirectory, "flowsharp-plugin-fallback-cwd-");
             }
         }
 

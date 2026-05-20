@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 using FlowSharpLib;
+using FlowSharpWindowsControlShapes;
 
 namespace FlowSharp.Main.Tests
 {
@@ -75,6 +76,36 @@ namespace FlowSharp.Main.Tests
             Assert.IsTrue(vertical.Maximum > vertical.LargeChange);
             Assert.IsTrue(canvas.ViewportOrigin.X < 1000);
             Assert.IsTrue(canvas.ViewportOrigin.Y < 1000);
+        }
+
+        [TestMethod]
+        public void SetViewportOrigin_MovesHostedControlShapesWithoutWaitingForPaint()
+        {
+            using var form = new Form();
+            using var parent = new Panel
+            {
+                Size = new Size(300, 180)
+            };
+            var canvas = new Canvas();
+            var controller = new CanvasController(canvas);
+            form.Controls.Add(parent);
+            canvas.Initialize(parent);
+            canvas.Size = parent.Size;
+            var buttonShape = new ButtonShape(canvas)
+            {
+                DisplayRectangle = new Rectangle(320, 40, 120, 36),
+                Text = "Move To 7"
+            };
+            controller.AddElement(buttonShape);
+            buttonShape.Draw(canvas.Graphics);
+            Button hostedButton = canvas.Controls.OfType<Button>().Single();
+            Point initialLocation = hostedButton.Location;
+
+            canvas.UpdateScrollbars(new Rectangle(0, 0, 900, 700), 100);
+            canvas.SetViewportOrigin(250, 0);
+
+            Assert.AreNotEqual(initialLocation, hostedButton.Location);
+            Assert.AreEqual(new Point(74, 44), hostedButton.Location);
         }
 
         private static BaseController CreateController()

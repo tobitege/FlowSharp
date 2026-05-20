@@ -708,7 +708,7 @@ namespace FlowSharpLib
             // DrawUpdateRectangle(gr);
         }
 
-        public void UpdateZoomRectangle()
+        public virtual void UpdateZoomRectangle()
         {
             // TODO: canvas controller is null when saving as PNG!
             if (canvas.Controller == null) return;
@@ -797,28 +797,18 @@ namespace FlowSharpLib
 
         protected ConnectionPoint AdjustForZoom(ConnectionPoint cp)
         {
-            ConnectionPoint ret = cp;
-
-            // TODO: controller is null when saving as PNG!
-            if (canvas.Controller != null && canvas.Controller.Zoom != 100)
-            {
-                ret = new ConnectionPoint(cp.Type, AdjustForZoom(cp.Point));
-            }
-
-            return ret;
+            return new ConnectionPoint(cp.Type, AdjustForZoom(cp.Point));
         }
 
         protected Point AdjustForZoom(Point p)
         {
-            var ret = p;
-
             // TODO: canvas.Controller is null when saving image as PNG!
-            if (canvas.Controller != null && canvas.Controller.Zoom != 100)
+            if (canvas.Controller != null)
             {
-                ret = new Point(p.X * canvas.Controller.Zoom / 100, p.Y * canvas.Controller.Zoom / 100);
+                return canvas.WorldToClient(p, canvas.Controller.Zoom);
             }
 
-            return ret;
+            return p;
         }
 
         protected virtual void DrawBookmark(Graphics gr)

@@ -126,7 +126,7 @@ namespace HopeShapes
         public override void Deserialize(ElementPropertyBag epb)
         {
             base.Deserialize(epb);
-            AgentName = Json["agentName"];
+            AgentName = Json.TryGetValue("agentName", out string agentName) ? agentName : Text;
 
             if (Json.TryGetValue("agentEnabled", out var _))
             {
@@ -140,8 +140,13 @@ namespace HopeShapes
         protected void UpdateHope()
         {
             IServiceManager serviceManager = canvas.ServiceManager;
-            IHigherOrderProgrammingService hope = serviceManager.Get<IHigherOrderProgrammingService>();
-            hope.EnableDisableReceptor(Text.RemoveWhitespace().Replace("\n", ""), enabled);
+
+            if (serviceManager == null)
+            {
+                return;
+            }
+
+            serviceManager.IfExists<IHigherOrderProgrammingService>(hope => hope.EnableDisableReceptor(Text.RemoveWhitespace().Replace("\n", ""), enabled));
         }
     }
 

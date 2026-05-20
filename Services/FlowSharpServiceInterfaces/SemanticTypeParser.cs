@@ -153,7 +153,8 @@ namespace FlowSharpServiceInterfaces
         {
             foreach (var key in data.Keys)
             {
-                var pi = packet.GetType().GetProperty(key, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+                string propertyName = GetPropertyAlias(packet, key);
+                var pi = packet.GetType().GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
                 if (pi == null || !pi.CanWrite)
                 {
                     continue;
@@ -171,6 +172,16 @@ namespace FlowSharpServiceInterfaces
                     // Ignore bad values to preserve transport behavior and avoid hard failures from user input.
                 }
             }
+        }
+
+        private static string GetPropertyAlias(ISemanticType packet, string key)
+        {
+            if (packet is CmdUpdateProperty && string.Equals(key, "ShapeName", StringComparison.OrdinalIgnoreCase))
+            {
+                return nameof(CmdUpdateProperty.Name);
+            }
+
+            return key;
         }
 
         public static IDictionary<string, string> ToDictionary(System.Collections.Specialized.NameValueCollection nvc)

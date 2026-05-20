@@ -37,10 +37,7 @@ namespace FlowSharp.Main.Tests
                     File.Delete(layoutPath);
                 }
 
-                if (Directory.Exists(isolatedCurrentDirectory))
-                {
-                    Directory.Delete(isolatedCurrentDirectory, true);
-                }
+                TestTempDirectory.DeleteIfExists(isolatedCurrentDirectory, "flowsharp-layout-cwd-");
             }
         }
 

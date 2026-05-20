@@ -1,7 +1,0 @@
-PluginExample.dll
-FlowSharpWindowsControlShapes.dll
-FlowSharpCodeShapes.dll
-FlowSharpCodeDrakonShapes.dll
-HopeShapes.dll
-
-

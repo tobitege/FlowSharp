@@ -363,11 +363,10 @@ namespace FlowSharpCodeService
         protected void OnFlowSharpInitialized(object sender, EventArgs args)
         {
             var dockingService = ServiceManager.Get<IDockingFormService>();
-            bool hasEditorDocument =
-                FindDocument(dockingService, FlowSharpCodeServiceInterfaces.Constants.META_CSHARP_EDITOR) != null ||
-                FindDocument(dockingService, FlowSharpCodeServiceInterfaces.Constants.META_SCINTILLA_EDITOR) != null;
+            bool hasCSharpEditorDocument =
+                FindDocument(dockingService, FlowSharpCodeServiceInterfaces.Constants.META_CSHARP_EDITOR) != null;
 
-            if (!hasEditorDocument)
+            if (!hasCSharpEditorDocument)
             {
                 CreateCSharpEditor();
                 mnuCSharp.Checked = true;

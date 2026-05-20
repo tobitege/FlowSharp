@@ -346,10 +346,9 @@ ASALocalRun/
 
 # BeatPulse healthcheck temp database
 healthchecksdb
+
 language-server-log.txt
-bin
+bin/debug
 obj
-libs
-*-layout.xml
-layout.xml
+*layout.xml
 *.mru

@@ -58,6 +58,112 @@ namespace FlowSharp.Main.Tests
             Assert.AreEqual("Clifton.Core.dll", editorService.LastAssembly);
         }
 
+        [TestMethod]
+        public void CodeService_WhenOnlyNonCSharpEditorPanelWasRestored_CreatesCSharpEditorPanel()
+        {
+            var scintillaDocument = new GenericDockContent(FlowSharpCodeServiceInterfaces.Constants.META_SCINTILLA_EDITOR);
+            var dockingService = new TestDockingFormService();
+            dockingService.Documents.Add(scintillaDocument);
+            var editorService = new TestCodeEditorService();
+            var serviceManager = new ServiceManager();
+            serviceManager.RegisterSingleton<IDockingFormService>(dockingService);
+            serviceManager.RegisterSingleton<IFlowSharpCodeEditorService>(editorService);
+            var codeService = new TestableFlowSharpCodeService();
+            codeService.Initialize(serviceManager);
+
+            codeService.InvokeOnFlowSharpInitialized();
+
+            Assert.AreEqual(FlowSharpCodeServiceInterfaces.Constants.META_CSHARP_EDITOR, dockingService.LastCreatedMetadata);
+            Assert.IsNotNull(editorService.LastEditorParent);
+            Assert.AreEqual("Clifton.Core.dll", editorService.LastAssembly);
+        }
+
+        [TestMethod]
+        public void CodeService_WhenCSharpEditorPanelIsRestored_SetsTitleAndCreatesEditor()
+        {
+            var editorDocument = new GenericDockContent(FlowSharpCodeServiceInterfaces.Constants.META_CSHARP_EDITOR);
+            var editorService = new TestCodeEditorService();
+            var serviceManager = new ServiceManager();
+            serviceManager.RegisterSingleton<IFlowSharpCodeEditorService>(editorService);
+            var codeService = new TestableFlowSharpCodeService();
+            codeService.Initialize(serviceManager);
+
+            codeService.InvokeOnContentResolver(editorDocument, FlowSharpCodeServiceInterfaces.Constants.META_CSHARP_EDITOR);
+
+            Assert.AreEqual("C# Editor", editorDocument.Text);
+            Assert.AreEqual(1, editorDocument.Controls.Count);
+            Assert.AreEqual(FlowSharpCodeServiceInterfaces.Constants.META_CSHARP_EDITOR, editorDocument.Controls[0].Tag);
+            Assert.AreSame(editorDocument.Controls[0], editorService.LastEditorParent);
+            Assert.AreEqual("Clifton.Core.dll", editorService.LastAssembly);
+        }
+
+        [TestMethod]
+        public void CodeService_WhenOutputPanelIsRestored_SetsTitleAndCreatesOutputWindow()
+        {
+            var outputDocument = new GenericDockContent(FlowSharpCodeServiceInterfaces.Constants.META_OUTPUT);
+            var outputService = new TestOutputWindowService();
+            var serviceManager = new ServiceManager();
+            serviceManager.RegisterSingleton<IFlowSharpCodeOutputWindowService>(outputService);
+            var codeService = new TestableFlowSharpCodeService();
+            codeService.Initialize(serviceManager);
+
+            codeService.InvokeOnContentResolver(outputDocument, FlowSharpCodeServiceInterfaces.Constants.META_OUTPUT);
+
+            Assert.AreEqual("Output", outputDocument.Text);
+            Assert.AreEqual(1, outputDocument.Controls.Count);
+            Assert.AreEqual(FlowSharpCodeServiceInterfaces.Constants.META_OUTPUT, outputDocument.Controls[0].Tag);
+            Assert.AreSame(outputDocument.Controls[0], outputService.LastOutputParent);
+        }
+
+        [TestMethod]
+        public void CodeService_WhenCodeElementIsSelected_PushesCodeIntoEditors()
+        {
+            var csharpEditorService = new TestCodeEditorService();
+            var scintillaEditorService = new TestScintillaEditorService();
+            var serviceManager = new ServiceManager();
+            serviceManager.RegisterSingleton<IFlowSharpCodeEditorService>(csharpEditorService);
+            serviceManager.RegisterSingleton<IFlowSharpScintillaEditorService>(scintillaEditorService);
+            var codeService = new TestableFlowSharpCodeService();
+            codeService.Initialize(serviceManager);
+            var canvas = new Canvas();
+            canvas.CreateBitmap(640, 360);
+            var element = new Box(canvas);
+            element.Json["Code"] = "public class Demo { }";
+            element.Json["python"] = "print('demo')";
+
+            codeService.InvokeOnElementSelected(element);
+
+            Assert.AreEqual("C#", csharpEditorService.LastSetTextLanguage);
+            Assert.AreEqual("public class Demo { }", csharpEditorService.LastSetText);
+            Assert.AreEqual(element.Id.ToString(), csharpEditorService.Filename);
+            Assert.AreEqual(0, csharpEditorService.LastPosition);
+            Assert.AreEqual("python", scintillaEditorService.LastSetTextLanguage);
+            Assert.AreEqual("print('demo')", scintillaEditorService.LastSetText);
+        }
+
+        [TestMethod]
+        public void CodeService_WhenHelloFlowSharpCodeShapeIsSelected_PushesEmbeddedCodeIntoCSharpEditor()
+        {
+            var csharpEditorService = new TestCodeEditorService();
+            var scintillaEditorService = new TestScintillaEditorService();
+            var serviceManager = new ServiceManager();
+            serviceManager.RegisterSingleton<IFlowSharpCodeEditorService>(csharpEditorService);
+            serviceManager.RegisterSingleton<IFlowSharpScintillaEditorService>(scintillaEditorService);
+            var codeService = new TestableFlowSharpCodeService();
+            codeService.Initialize(serviceManager);
+            var canvas = new Canvas();
+            canvas.CreateBitmap(640, 360);
+            string demoPath = FindRepoFile("Demos", "Hello FlowSharpCode.fsd");
+            string data = File.ReadAllText(demoPath);
+            GraphicElement element = Persist.Deserialize(canvas, data).Single(el => el.Text == "Hello FlowSharpCode!");
+
+            codeService.InvokeOnElementSelected(element);
+
+            Assert.AreEqual("C#", csharpEditorService.LastSetTextLanguage);
+            StringAssert.Contains(csharpEditorService.LastSetText, "Console.WriteLine(\"Hello FlowSharpCode!\");");
+            Assert.AreEqual(element.Id.ToString(), csharpEditorService.Filename);
+        }
+
         private static string FindRepoFile(string filename)
         {
             string directory = Directory.GetCurrentDirectory();
@@ -76,11 +182,46 @@ namespace FlowSharp.Main.Tests
             throw new FileNotFoundException(filename);
         }
 
+        private static string FindRepoFile(params string[] pathParts)
+        {
+            string directory = Directory.GetCurrentDirectory();
+
+            while (!string.IsNullOrEmpty(directory))
+            {
+                string candidate = Path.Combine(new[] { directory }.Concat(pathParts).ToArray());
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = Directory.GetParent(directory)?.FullName;
+            }
+
+            throw new FileNotFoundException(Path.Combine(pathParts));
+        }
+
         private sealed class TestableFlowSharpCodeService : FlowSharpCodeService.FlowSharpCodeService
         {
             public void InvokeOnFlowSharpInitialized()
             {
                 OnFlowSharpInitialized(this, EventArgs.Empty);
+            }
+
+            public void InvokeOnContentResolver(Control dockContent, string metadata)
+            {
+                OnContentResolver(this, new ContentLoadedEventArgs
+                {
+                    DockContent = dockContent,
+                    Metadata = metadata
+                });
+            }
+
+            public void InvokeOnElementSelected(GraphicElement element)
+            {
+                OnElementSelected(this, new ElementEventArgs
+                {
+                    Element = element
+                });
             }
         }
 
@@ -167,6 +308,9 @@ namespace FlowSharp.Main.Tests
             public string Filename { get; set; }
             public Control LastEditorParent { get; private set; }
             public string LastAssembly { get; private set; }
+            public string LastSetTextLanguage { get; private set; }
+            public string LastSetText { get; private set; }
+            public int LastPosition { get; private set; } = -1;
 
             public void CreateEditor(Control parent)
             {
@@ -179,9 +323,58 @@ namespace FlowSharp.Main.Tests
             }
 
             public void AddAssembly(Type t) { throw new NotSupportedException(); }
-            public int GetPosition() { throw new NotSupportedException(); }
-            public void SetPosition(int pos) { throw new NotSupportedException(); }
-            public void SetText(string language, string text) { throw new NotSupportedException(); }
+            public int GetPosition() { return LastPosition; }
+            public void SetPosition(int pos) { LastPosition = pos; }
+            public void SetText(string language, string text)
+            {
+                LastSetTextLanguage = language;
+                LastSetText = text;
+            }
+        }
+
+        private sealed class TestScintillaEditorService : ServiceBase, IFlowSharpScintillaEditorService
+        {
+            public event EventHandler<TextChangedEventArgs> TextChanged
+            {
+                add { }
+                remove { }
+            }
+
+            public Control LastEditorParent { get; private set; }
+            public string LastEditorLanguage { get; private set; }
+            public string LastSetTextLanguage { get; private set; }
+            public string LastSetText { get; private set; }
+
+            public void CreateEditor(Control parent, string language)
+            {
+                LastEditorParent = parent;
+                LastEditorLanguage = language;
+            }
+
+            public void SetText(string language, string text)
+            {
+                LastSetTextLanguage = language;
+                LastSetText = text;
+            }
+        }
+
+        private sealed class TestOutputWindowService : ServiceBase, IFlowSharpCodeOutputWindowService
+        {
+            public Control LastOutputParent { get; private set; }
+
+            public void CreateOutputWindow()
+            {
+                throw new NotSupportedException();
+            }
+
+            public void CreateOutputWindow(Control parent)
+            {
+                LastOutputParent = parent;
+            }
+
+            public void Write(string text) { throw new NotSupportedException(); }
+            public void WriteLine(string line) { throw new NotSupportedException(); }
+            public void Clear() { throw new NotSupportedException(); }
         }
     }
 }

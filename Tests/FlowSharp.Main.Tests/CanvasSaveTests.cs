@@ -38,10 +38,7 @@ namespace FlowSharp.Main.Tests
             }
             finally
             {
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, true);
-                }
+                TestTempDirectory.DeleteIfExists(tempDir, "flowsharp-save-");
             }
         }
 
@@ -74,10 +71,7 @@ namespace FlowSharp.Main.Tests
             {
                 Directory.SetCurrentDirectory(originalDirectory);
 
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, true);
-                }
+                TestTempDirectory.DeleteIfExists(tempDir, "flowsharp-relative-save-");
             }
         }
 
@@ -111,10 +105,7 @@ namespace FlowSharp.Main.Tests
             }
             finally
             {
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, true);
-                }
+                TestTempDirectory.DeleteIfExists(tempDir, "flowsharp-rebase-save-");
             }
         }
 

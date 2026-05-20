@@ -63,10 +63,7 @@ namespace FlowSharp.Main.Tests
             {
                 Directory.SetCurrentDirectory(originalDirectory);
 
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, true);
-                }
+                TestTempDirectory.DeleteIfExists(tempDir, "flowsharp-mru-save-");
             }
         }
 
@@ -103,10 +100,7 @@ namespace FlowSharp.Main.Tests
             {
                 Directory.SetCurrentDirectory(originalDirectory);
 
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, true);
-                }
+                TestTempDirectory.DeleteIfExists(tempDir, "flowsharp-mru-new-filename-");
             }
         }
 

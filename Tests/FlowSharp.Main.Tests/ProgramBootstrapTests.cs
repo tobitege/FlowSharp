@@ -78,7 +78,27 @@ namespace FlowSharp.Main.Tests
             CollectionAssert.Contains(names, "Clifton.SemanticProcessorService.dll");
             CollectionAssert.Contains(names, "FlowSharpService.dll");
             CollectionAssert.Contains(names, "FlowSharpCanvasService.dll");
+            CollectionAssert.Contains(names, "FlowSharpCodeService.dll");
+            CollectionAssert.Contains(names, "FlowSharpCodeScintillaEditorService.dll");
+            CollectionAssert.Contains(names, "FlowSharpCodeOutputWindowService.dll");
             Assert.IsTrue(names.Count >= 10, "Expected at least 10 module entries.");
+        }
+
+        [TestMethod]
+        [DataRow("htwmodules.xml")]
+        [DataRow("soundPlayerModules.xml")]
+        public void GetModuleList_WithDemoSupportModulesXml_ContainsSemanticProcessor(string moduleFileName)
+        {
+            string root = FindSolutionRoot();
+            string modulesPath = Path.Combine(root, moduleFileName);
+            object xmlFileName = CreateXmlFileName(modulesPath);
+            object result = GetModuleListFromXmlFileNameMethod().Invoke(null, new[] { xmlFileName });
+            var names = ExtractSemanticValues(result);
+
+            CollectionAssert.AreEqual(
+                new List<string> { "Clifton.SemanticProcessorService.dll" },
+                names,
+                moduleFileName);
         }
 
         [TestMethod]
@@ -270,10 +290,7 @@ namespace FlowSharp.Main.Tests
                     File.Delete(modulePath);
                 }
 
-                if (Directory.Exists(isolatedCurrentDirectory))
-                {
-                    Directory.Delete(isolatedCurrentDirectory, true);
-                }
+                TestTempDirectory.DeleteIfExists(isolatedCurrentDirectory, "flowsharp-cwd-");
             }
         }
 

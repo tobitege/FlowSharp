@@ -39,6 +39,7 @@ namespace FlowSharpToolboxService
         protected ToolboxController toolboxController;
         protected Control pnlToolbox;
         protected List<Type> allShapes = new List<Type>();
+        protected PluginManager pluginManager = new PluginManager();
 
         public override void Initialize(IServiceManager svcMgr)
         {
@@ -58,6 +59,7 @@ namespace FlowSharpToolboxService
             toolboxController = new ToolboxController(ServiceManager, toolboxCanvas);
             toolboxCanvas.Controller = toolboxController;
             toolboxCanvas.Initialize(parent);
+            allShapes.Clear();
         }
 
         public void ResetDisplacement()
@@ -75,16 +77,13 @@ namespace FlowSharpToolboxService
             Assembly assy = Assembly.LoadFrom(fslPath);
             IEnumerable<Type> shapes = assy.GetTypes().Where(t => t.IsSubclassOf(typeof(GraphicElement)) && !t.IsAbstract);
             AddShapes(shapes);
-            allShapes.AddRange(shapes);
         }
 
         public void InitializePluginsInToolbox()
         {
-            PluginManager pluginManager = new PluginManager();
             pluginManager.InitializePlugins();
             IEnumerable<Type> pluginShapes = pluginManager.GetShapeTypes().Where(t => !t.IsAbstract);
             AddShapes(pluginShapes);
-            allShapes.AddRange(pluginShapes);
         }
 
         public void UpdateToolboxPaths()
@@ -94,7 +93,10 @@ namespace FlowSharpToolboxService
 
         protected void AddShapes(IEnumerable<Type> shapes)
         {
-            var orderedShapes = (from t in shapes
+            var newShapes = shapes.Where(t => !ContainsShapeType(t)).ToList();
+            allShapes.AddRange(newShapes);
+
+            var orderedShapes = (from t in newShapes
                                  select new
                                  {
                                      ShapeType = t,
@@ -112,6 +114,13 @@ namespace FlowSharpToolboxService
                     toolboxController.AddElement(el);
                 }
             });
+        }
+
+        private bool ContainsShapeType(Type shapeType)
+        {
+            return allShapes.Any(t =>
+                t.FullName == shapeType.FullName &&
+                t.Assembly.GetName().Name == shapeType.Assembly.GetName().Name);
         }
     }
 

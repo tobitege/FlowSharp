@@ -14,6 +14,17 @@ namespace FlowSharpToolboxService
 {
     public class PluginManager
     {
+        private const string LegacyHigherOrderProgrammingShapesAssemblyName = "HigherOrderProgrammingShapes";
+        private const string LegacyPluginExampleAssemblyName = "PluginExample";
+        private const string LegacyReceptorTypeName = "FlowSharpCodeShapes.Receptor";
+        private const string LegacyButtonShapeTypeName = "PluginExample.ButtonShape";
+        private const string LegacyCheckboxShapeTypeName = "PluginExample.CheckboxShape";
+        private const string HopeShapesAssemblyName = "HopeShapes";
+        private const string AgentReceptorShapeTypeName = "HopeShapes.AgentReceptorShape";
+        private const string FlowSharpWindowsControlShapesAssemblyName = "FlowSharpWindowsControlShapes";
+        private const string ButtonShapeTypeName = "FlowSharpWindowsControlShapes.ButtonShape";
+        private const string CheckboxShapeTypeName = "FlowSharpWindowsControlShapes.CheckboxShape";
+
         protected List<Type> pluginShapes = new List<Type>();
         protected List<Assembly> pluginAssemblies = new List<Assembly>();
         protected List<string> pluginFiles = new List<string>();
@@ -66,6 +77,11 @@ namespace FlowSharpToolboxService
 
         protected void RegisterPlugin(string plugin)
         {
+            if (pluginFiles.Contains(plugin, StringComparer.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             try
             {
                 Assembly assy = Assembly.LoadFrom(plugin);
@@ -132,9 +148,14 @@ namespace FlowSharpToolboxService
         {
             Assembly ret = null;
 
+            if (assyName.Name == LegacyHigherOrderProgrammingShapesAssemblyName)
+            {
+                ret = ResolveAssembly(HopeShapesAssemblyName);
+            }
+
             foreach (Assembly assy in pluginAssemblies)
             {
-                if (assy.FullName == assyName.FullName)
+                if (ret == null && assy.FullName == assyName.FullName)
                 {
                     ret = assy;
                     break;
@@ -143,7 +164,7 @@ namespace FlowSharpToolboxService
 
             if (ret == null)
             {
-                ret = Assembly.Load(assyName);
+                ret = ResolveAssembly(assyName.FullName);
             }
 
             return ret;
@@ -151,7 +172,39 @@ namespace FlowSharpToolboxService
 
         protected Type TypeResolver(Assembly assy, string typeName, bool ignoreCase)
         {
-            return assy.GetType(typeName);
+            if (assy.GetName().Name == HopeShapesAssemblyName && typeName == LegacyReceptorTypeName)
+            {
+                return assy.GetType(AgentReceptorShapeTypeName, throwOnError: false, ignoreCase: ignoreCase);
+            }
+
+            if (assy.GetName().Name == LegacyPluginExampleAssemblyName)
+            {
+                if (typeName == LegacyButtonShapeTypeName)
+                {
+                    return ResolveAssembly(FlowSharpWindowsControlShapesAssemblyName)
+                        .GetType(ButtonShapeTypeName, throwOnError: false, ignoreCase: ignoreCase);
+                }
+
+                if (typeName == LegacyCheckboxShapeTypeName)
+                {
+                    return ResolveAssembly(FlowSharpWindowsControlShapesAssemblyName)
+                        .GetType(CheckboxShapeTypeName, throwOnError: false, ignoreCase: ignoreCase);
+                }
+            }
+
+            return assy.GetType(typeName, throwOnError: false, ignoreCase: ignoreCase);
+        }
+
+        private Assembly ResolveAssembly(string assemblyName)
+        {
+            Assembly ret = pluginAssemblies.FirstOrDefault(assy => assy.GetName().Name == assemblyName || assy.FullName == assemblyName);
+
+            if (ret != null)
+            {
+                return ret;
+            }
+
+            return Assembly.Load(assemblyName);
         }
     }
 }

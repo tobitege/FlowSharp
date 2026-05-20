@@ -39,6 +39,24 @@ namespace FlowSharp.Main.Tests
         }
 
         [TestMethod]
+        public void PopulateType_MapsLegacyShapeNameParameterForUpdateProperty()
+        {
+            var command = new CmdUpdateProperty();
+            var values = new Dictionary<string, string>
+            {
+                ["ShapeName"] = "btnTest",
+                ["PropertyName"] = "Text",
+                ["Value"] = "Hello+World"
+            };
+
+            SemanticTypeParser.PopulateType(command, values);
+
+            Assert.AreEqual("btnTest", command.Name);
+            Assert.AreEqual("Text", command.PropertyName);
+            Assert.AreEqual("Hello World", command.Value);
+        }
+
+        [TestMethod]
         public void CmdListShapesSerializeResponse_ReturnsEmptyArrayWhenUnset()
         {
             var command = new CmdListShapes();

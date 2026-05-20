@@ -348,6 +348,27 @@ namespace FlowSharp.Main.Tests
         }
 
         [TestMethod]
+        public void DiagonalConnector_DrawUsesViewportAdjustedEndpoints()
+        {
+            BaseController controller = CreateController(600, 400);
+            controller.Canvas.UpdateScrollbars(new Rectangle(0, 0, 1200, 900), 100);
+            controller.Canvas.SetViewportOrigin(250, 170);
+            DiagonalConnector connector = new DiagonalConnector(controller.Canvas, new Point(300, 200), new Point(360, 260));
+            connector.BorderPen.Color = Color.Black;
+
+            using Bitmap bitmap = new Bitmap(180, 140);
+            using Graphics graphics = Graphics.FromImage(bitmap);
+            graphics.Clear(Color.White);
+            connector.Draw(graphics, false);
+
+            Rectangle bounds = FindNonWhiteBounds(bitmap);
+
+            Assert.AreNotEqual(Rectangle.Empty, bounds);
+            Assert.IsTrue(bounds.Left < 70, "Scrolled connector should render near its viewport-adjusted start point.");
+            Assert.IsTrue(bounds.Right < 130, "Scrolled connector should not render at its unscrolled world X coordinate.");
+        }
+
+        [TestMethod]
         public void RenderTo_DrawsRotatedShapeGeometry()
         {
             BaseController controller = CreateController(600, 400);

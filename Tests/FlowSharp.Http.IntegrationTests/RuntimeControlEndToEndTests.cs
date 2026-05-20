@@ -675,10 +675,10 @@ namespace FlowSharp.Http.IntegrationTests
                 string solutionRoot = FindSolutionRoot();
                 string appDirectory = Path.Combine(solutionRoot, "bin", "Debug", "net8.0-windows");
                 string exePath = Path.Combine(appDirectory, "FlowSharp.exe");
-                string moduleFile = Path.Combine(appDirectory, "FlowSharpRuntimeControlModules.xml");
+                string moduleFile = Path.Combine(solutionRoot, "FlowSharpRuntimeControlModules.xml");
 
                 Assert.IsTrue(File.Exists(exePath), "FlowSharp executable was not found: " + exePath);
-                Assert.IsTrue(File.Exists(moduleFile), "FlowSharp module definition was not found: " + moduleFile);
+                Assert.IsTrue(File.Exists(moduleFile), "FlowSharp runtime-control module definition was not found: " + moduleFile);
 
                 int restPort = GetFreePort();
                 int webSocketPort;
@@ -912,8 +912,11 @@ namespace FlowSharp.Http.IntegrationTests
 
         private sealed class TempDirectory : IDisposable
         {
+            private readonly string prefix;
+
             public TempDirectory(string prefix)
             {
+                this.prefix = prefix;
                 Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
             }
@@ -922,10 +925,36 @@ namespace FlowSharp.Http.IntegrationTests
 
             public void Dispose()
             {
+                AssertSafeTempDirectory(Path, prefix);
+
                 if (Directory.Exists(Path))
                 {
                     Directory.Delete(Path, true);
                 }
+            }
+
+            private static void AssertSafeTempDirectory(string path, string expectedPrefix)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(path), "Refusing to delete an empty directory path.");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(expectedPrefix), "Expected temp directory prefix must be provided.");
+
+                string fullPath = System.IO.Path.GetFullPath(path);
+                string tempRoot = System.IO.Path.GetFullPath(System.IO.Path.GetTempPath());
+                string directoryName = System.IO.Path.GetFileName(fullPath.TrimEnd(
+                    System.IO.Path.DirectorySeparatorChar,
+                    System.IO.Path.AltDirectorySeparatorChar));
+
+                Assert.IsTrue(
+                    fullPath.StartsWith(tempRoot, StringComparison.OrdinalIgnoreCase),
+                    "Refusing to delete a directory outside the temp root: " + fullPath);
+                Assert.IsTrue(
+                    directoryName.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase),
+                    "Refusing to delete a directory without the expected test prefix: " + fullPath);
+                Assert.AreNotEqual(
+                    tempRoot.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar),
+                    fullPath.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar),
+                    true,
+                    "Refusing to delete the temp root itself.");
             }
         }
 

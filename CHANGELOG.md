@@ -7,6 +7,31 @@ All notable changes to FlowSharp will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1]
+
+### Changed
+
+- Dynamic C# compilation now resolves legacy bare `Newtonsoft.Json.dll` `AssyRef` values through the NuGet-provided package output for both FlowSharpCode and HOPE compiler paths.
+- Dynamic metadata reference resolution now preserves direct file, trusted platform assembly, app output, and loaded-assembly lookup behavior while reporting unsupported third-party bare DLL references clearly.
+- Legacy HOPE receptor shapes now resolve to the current HOPE shape assembly so older demos such as `Demos\http vs websocket.fsd` load instead of opening as an empty canvas.
+- The Hunt the Wumpus demo layout now starts within the visible canvas origin instead of placing its left-side callout group at negative X coordinates.
+- Diagonal connector rendering now follows the scrolled canvas viewport instead of drawing at unscrolled world coordinates.
+- Hosted Windows control shapes now update their screen positions immediately when the canvas viewport changes, including page-wise scrollbar movement.
+- Toolbox initialization no longer duplicates built-in or plugin shapes when layouts or demos recreate canvas content.
+- The default module set now loads FlowSharpCode editor and output services so bundled code-shape demos can show source when shapes are selected.
+- The C# editor panel is now created even when another editor panel was restored first, so embedded demo code remains visible when code-bearing shapes are selected.
+- Added `Demos\README.md` with verified run instructions, prerequisites, and expected behavior for every demo file.
+- Legacy `winctrl-test.fsd` now resolves its old `PluginExample` button and checkbox shape names to the current Windows-control plugin shapes.
+- Legacy REST URLs that use `ShapeName` with `CmdUpdateProperty` now map to the current `Name` property, preserving older demo links.
+- Restored optional demo support module files for the Hunt the Wumpus and sound player generated executables.
+- Test cleanup now verifies generated temporary directories before recursive deletion, limiting cleanup to expected FlowSharp test paths.
+- Embedded-code `.fsd` coverage now uses dedicated FlowSharpCode and HOPE fixtures and compiles/runs their embedded C# through the matching compiler paths.
+- The main project now copies only the default runtime module file as core app content; optional FlowSharpCode, runtime-control, and demo helper sidecars are resolved by tests and tooling from the repository root.
+
+### Removed
+
+- Removed the tracked legacy `FlowSharpLib/Lib/Newtonsoft.Json.dll`; existing `.fsd` document `AssyRef` data remains unchanged.
+
 ## [1.4.0]
 
 ### Added

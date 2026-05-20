@@ -48,6 +48,75 @@ namespace FlowSharp.Main.Tests
             Assert.IsTrue(surfaceController.UndoStack.CanUndo);
         }
 
+        [TestMethod]
+        public void InitializeToolbox_WhenCalledRepeatedly_DoesNotDuplicateShapes()
+        {
+            FlowSharpToolboxService.FlowSharpToolboxService toolboxService = new FlowSharpToolboxService.FlowSharpToolboxService
+            {
+                ServiceManager = new ServiceManager()
+            };
+            using Form form = new Form();
+            using Panel parent = new Panel
+            {
+                Width = 800,
+                Height = 600
+            };
+            form.Controls.Add(parent);
+
+            toolboxService.CreateToolbox(parent);
+            toolboxService.InitializeToolbox();
+            toolboxService.InitializePluginsInToolbox();
+
+            int initialElementCount = toolboxService.Controller.Elements.Count;
+            int initialTypeCount = toolboxService.ShapeList.Count;
+
+            toolboxService.InitializeToolbox();
+            toolboxService.InitializePluginsInToolbox();
+            toolboxService.InitializeToolbox();
+            toolboxService.InitializePluginsInToolbox();
+
+            Assert.AreEqual(initialElementCount, toolboxService.Controller.Elements.Count);
+            Assert.AreEqual(initialTypeCount, toolboxService.ShapeList.Count);
+            Assert.AreEqual(
+                toolboxService.ShapeList.Count,
+                new HashSet<string>(toolboxService.ShapeList.ConvertAll(t => t.Assembly.GetName().Name + ":" + t.FullName)).Count);
+        }
+
+        [TestMethod]
+        public void CreateToolbox_WhenSurfaceIsRecreated_AllowsShapesToPopulateAgain()
+        {
+            FlowSharpToolboxService.FlowSharpToolboxService toolboxService = new FlowSharpToolboxService.FlowSharpToolboxService
+            {
+                ServiceManager = new ServiceManager()
+            };
+            using Form form = new Form();
+            using Panel firstParent = new Panel
+            {
+                Width = 800,
+                Height = 600
+            };
+            using Panel secondParent = new Panel
+            {
+                Width = 800,
+                Height = 600
+            };
+            form.Controls.Add(firstParent);
+            form.Controls.Add(secondParent);
+
+            toolboxService.CreateToolbox(firstParent);
+            toolboxService.InitializeToolbox();
+            toolboxService.InitializePluginsInToolbox();
+            int firstElementCount = toolboxService.Controller.Elements.Count;
+
+            toolboxService.CreateToolbox(secondParent);
+            toolboxService.InitializeToolbox();
+            toolboxService.InitializePluginsInToolbox();
+            int secondElementCount = toolboxService.Controller.Elements.Count;
+
+            Assert.IsTrue(firstElementCount > 0);
+            Assert.AreEqual(firstElementCount, secondElementCount);
+        }
+
         private static Canvas CreateCanvas(int width, int height)
         {
             Canvas canvas = new Canvas
