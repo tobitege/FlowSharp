@@ -1,6 +1,6 @@
 # FlowSharp
 
-![FlowSharp](https://github.com/tobitege/FlowSharp/blob/master/Article/flowsharp2.png)
+![FlowSharp](https://github.com/tobitege/FlowSharp/blob/master/docs/flowsharp2.png)
 
 FlowSharp is a WinForms-based diagramming environment. The main solution now targets `.NET 8` on Windows.
 
@@ -15,8 +15,8 @@ FlowSharp is a WinForms-based diagramming environment. The main solution now tar
 
 ## Documentation
 
-[Article describing object model, code, and example usage.](Article/index2.md)  
-The article was originally in html and is now ported to markdown. It contains smaller revisions to reflect the current codebase.
+- [Documentation home](docs/index.md)
+- [Object model, code, and examples](docs/article.md) — full technical article (ported from the original CodeProject write-up, updated for this fork)
 
 ## Requirements To Build
 
@@ -274,21 +274,21 @@ The repository includes `tools\FlowSharpRepl.ps1`, a PowerShell REPL client for 
 
 ### Virtual Surface
 
-![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/img1.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/docs/img1.png)
 
 ### Efficient rendering of shapes
 
-![Rendering](https://github.com/tobitege/FlowSharp/blob/master/Article/img2.png)
+![Rendering](https://github.com/tobitege/FlowSharp/blob/master/docs/img2.png)
 
 ### Z-ordering
 
-![Z-order](https://github.com/tobitege/FlowSharp/blob/master/Article/img3.png)
+![Z-order](https://github.com/tobitege/FlowSharp/blob/master/docs/img3.png)
 
 ### Text for shapes
 
 Shape text supports wrapped multiline layout, local text bounds, text margins, paragraph justification, and top, middle, and bottom vertical alignment combined with left, center, and right horizontal alignment. Text layout settings are persisted with diagrams.
 
-![Text](https://github.com/tobitege/FlowSharp/blob/master/Article/img4.png)
+![Text](https://github.com/tobitege/FlowSharp/blob/master/docs/img4.png)
 
 ### Connector labels
 
@@ -310,7 +310,7 @@ Undo/redo covers the new property-grid layout and connector label edits, align m
 
 ### Export diagram to PNG
 
-![PNG](https://github.com/tobitege/FlowSharp/blob/master/Article/img5.png)
+![PNG](https://github.com/tobitege/FlowSharp/blob/master/docs/img5.png)
 
 ### Print workflow
 
@@ -322,19 +322,19 @@ Workspaces can save multiple canvases. Unnamed secondary canvases are assigned s
 
 ### Connection points and grips
 
-![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/img8.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/docs/img8.png)
 
 ### Copy and paste between diagrams
 
-![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/img11.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/docs/img11.png)
 
 ### Anchor drag snapping
 
-![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/Article/snapping.png)
+![Virtual Surface](https://github.com/tobitege/FlowSharp/blob/master/docs/snapping.png)
 
 ### Grouping
 
-![Grouping](https://github.com/tobitege/FlowSharp/blob/master/Article/img36.png)
+![Grouping](https://github.com/tobitege/FlowSharp/blob/master/docs/img36.png)
 
 ## License
 

@@ -1,0 +1,6 @@
+title: FlowSharp
+description: Object model, architecture, and examples for the FlowSharp WinForms diagramming tool.
+theme: jekyll-theme-cayman
+markdown: GFM
+github:
+  repository_url: https://github.com/tobitege/FlowSharp

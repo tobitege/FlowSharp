@@ -1,6 +1,12 @@
+---
+title: FlowSharp — Object Model, Code, and Examples
+permalink: /article.html
+---
+
 # FlowSharp — Object Model, Code, and Examples
 
 - [Download the latest FlowSharp release](https://github.com/tobitege/FlowSharp/releases/latest)
+- [Documentation home](index.md)
 
 > **About this document (fork, 2026):** The body of this article was written in 2016 and converted to Markdown for this fork. Sections under [Revisions](#revisions) are historical release notes. Where the architecture changed (service modules, `.NET 8`, editor, grouping API), the narrative and code references below were updated to match the current codebase. When in doubt, trust the source files over the prose.
 
@@ -3225,4 +3231,4 @@ The license in the code itself has been changed to CPOL.
 
 ---
 
-*Fork note: This article was converted from the original HTML (`index2.htm`) to GitHub-compatible Markdown in this fork (May 2026). Narrative and code references in the main sections were aligned with the `.NET 8` service-based codebase; dated material under [Revisions](#revisions) is historical. The download link points to the [latest release](https://github.com/tobitege/FlowSharp/releases/latest).*
+*Repo note: This article was converted from the original HTML (`index.htm`) to GitHub-compatible Markdown in this fork (May 2026). Narrative and code references in the main sections were aligned with the `.NET 8` service-based codebase; dated material under [Revisions](#revisions) is historical. The download link points to the [latest release](https://github.com/tobitege/FlowSharp/releases/latest).*

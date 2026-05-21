@@ -28,7 +28,7 @@ namespace FlowSharp.Main.Tests
             new[] { "Demos", "Hope", "FFDemo2.fsd" },
             new[] { "Demos", "Hope", "InsDemo.fsd" },
             new[] { "Demos", "Hope", "StandAlone.fsd" },
-            new[] { "Article", "IoT", "WebSocketClientDemo.fsd" }
+            new[] { "docs", "IoT", "WebSocketClientDemo.fsd" }
         };
 
         [TestMethod]

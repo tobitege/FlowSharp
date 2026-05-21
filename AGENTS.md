@@ -10,6 +10,7 @@
 - Automated tests live in `Tests/FlowSharp.Main.Tests` and `Tests/FlowSharp.Http.IntegrationTests`.
 - Optional migration smoke checks live in `FS-HOPE/CodeTester`.
 - `README.md` is the quick-start/build reference.
+- GitHub Pages documentation lives in `docs/` (article, screenshots, sample `.fsd` files).
 
 ## Communication Rules
 
