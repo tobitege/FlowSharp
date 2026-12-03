@@ -14,6 +14,7 @@ namespace Clifton.Core.Data.SqlServer.Tests
     [TestClass]
     public class SqlServerEntitySessionFactoryTests
     {
+        private const string TestDatabaseName = "FlowSharpCliftonCoreSqlServerTests";
         private const string TableName = "dbo.SqlServerSessionEntities";
 
         private string connectionString;
@@ -22,7 +23,8 @@ namespace Clifton.Core.Data.SqlServer.Tests
         [TestInitialize]
         public void TestInitialize()
         {
-            connectionString = GetConnectionString();
+            connectionString = ResolveTestConnectionString(
+                Environment.GetEnvironmentVariable("FLOW_SHARP_SQLSERVER_TEST_CONNECTION_STRING"));
 
             try
             {
@@ -125,23 +127,30 @@ namespace Clifton.Core.Data.SqlServer.Tests
             Assert.AreEqual("Beta", second.Name);
         }
 
-        private static string GetConnectionString()
+        internal static string ResolveTestConnectionString(string configuredConnectionString)
         {
-            string fromEnvironment = Environment.GetEnvironmentVariable("FLOW_SHARP_SQLSERVER_TEST_CONNECTION_STRING");
-
-            if (!string.IsNullOrWhiteSpace(fromEnvironment))
+            if (string.IsNullOrWhiteSpace(configuredConnectionString))
             {
-                return fromEnvironment;
+                return $"Server=(localdb)\\MSSQLLocalDB;Integrated Security=true;Initial Catalog={TestDatabaseName};TrustServerCertificate=True";
             }
 
-            return "Server=(localdb)\\MSSQLLocalDB;Integrated Security=true;Initial Catalog=FlowSharpCliftonCoreSqlServerTests;TrustServerCertificate=True";
+            var builder = new SqlConnectionStringBuilder(configuredConnectionString);
+
+            // Setup clears the test table. Never allow the connection override to select another database or file.
+            if (!string.Equals(builder.InitialCatalog, TestDatabaseName, StringComparison.Ordinal) ||
+                !string.IsNullOrEmpty(builder.AttachDBFilename))
+            {
+                throw new InvalidOperationException(
+                    $"FLOW_SHARP_SQLSERVER_TEST_CONNECTION_STRING must name the {TestDatabaseName} test database and must not attach a file.");
+            }
+
+            builder.InitialCatalog = TestDatabaseName;
+            return builder.ConnectionString;
         }
 
         private static void EnsureDatabaseExists(string targetConnectionString)
         {
-            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(targetConnectionString);
-            string databaseName = builder.InitialCatalog;
-            SqlConnectionStringBuilder masterBuilder = new SqlConnectionStringBuilder(targetConnectionString)
+            var masterBuilder = new SqlConnectionStringBuilder(targetConnectionString)
             {
                 InitialCatalog = "master"
             };
@@ -149,9 +158,7 @@ namespace Clifton.Core.Data.SqlServer.Tests
             using SqlConnection connection = new SqlConnection(masterBuilder.ConnectionString);
             connection.Open();
             using SqlCommand command = connection.CreateCommand();
-            string quotedDatabaseName = databaseName.Replace("'", "''");
-            string escapedDatabaseIdentifier = databaseName.Replace("]", "]]");
-            command.CommandText = "IF DB_ID(N'" + quotedDatabaseName + "') IS NULL CREATE DATABASE [" + escapedDatabaseIdentifier + "]";
+            command.CommandText = $"IF DB_ID(N'{TestDatabaseName}') IS NULL CREATE DATABASE [{TestDatabaseName}]";
             command.ExecuteNonQuery();
         }
 
@@ -202,6 +209,44 @@ namespace Clifton.Core.Data.SqlServer.Tests
 
             [Column("UpdatedOn")]
             public DateTime? UpdatedOn { get; set; }
+        }
+    }
+
+    [TestClass]
+    public class SqlServerTestConnectionStringTests
+    {
+        private const string TestDatabase = "FlowSharpCliftonCoreSqlServerTests";
+
+        [TestMethod]
+        public void UsesDedicatedLocalDbByDefault()
+        {
+            var connection = new SqlConnectionStringBuilder(
+                SqlServerEntitySessionFactoryTests.ResolveTestConnectionString(null));
+
+            Assert.AreEqual(@"(localdb)\MSSQLLocalDB", connection.DataSource);
+            Assert.AreEqual(TestDatabase, connection.InitialCatalog);
+        }
+
+        [TestMethod]
+        public void AcceptsAlternateServerForTheDedicatedTestDatabase()
+        {
+            var connection = new SqlConnectionStringBuilder(
+                SqlServerEntitySessionFactoryTests.ResolveTestConnectionString(
+                    $"Server=integration-test-host;Database={TestDatabase};Integrated Security=true"));
+
+            Assert.AreEqual("integration-test-host", connection.DataSource);
+            Assert.AreEqual(TestDatabase, connection.InitialCatalog);
+            Assert.IsTrue(connection.IntegratedSecurity);
+        }
+
+        [TestMethod]
+        [DataRow("Server=integration-test-host;Database=OtherDatabase;Integrated Security=true")]
+        [DataRow("Server=integration-test-host;Integrated Security=true")]
+        [DataRow("Server=integration-test-host;Database=" + TestDatabase + ";AttachDbFilename=test.mdf")]
+        public void RejectsConnectionsThatDoNotTargetTheDedicatedTestDatabase(string connectionString)
+        {
+            Assert.ThrowsExactly<InvalidOperationException>(() =>
+                SqlServerEntitySessionFactoryTests.ResolveTestConnectionString(connectionString));
         }
     }
 }
